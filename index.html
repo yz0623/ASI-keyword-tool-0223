@@ -486,15 +486,9 @@
             outputArea.setSelectionRange(0, 99999); // 兼容移动端
 
             try {
-                // 现代浏览器 API 或 降级方案
-                if (navigator.clipboard && window.isSecureContext) {
-                    navigator.clipboard.writeText(outputArea.value).then(() => {
-                        showToast("已成功复制到剪贴板！");
-                    });
-                } else {
-                    document.execCommand('copy');
-                    showToast("已成功复制到剪贴板！");
-                }
+                // 在 iframe 环境 (如 Canvas) 中，优先使用 document.execCommand 以避免权限报错
+                document.execCommand('copy');
+                showToast("已成功复制到剪贴板！");
                 
                 // 取消选中状态
                 window.getSelection().removeAllRanges();
