@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASI 关键词优化生成工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 自定义滚动条样式，使其更美观 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        
+        /* Toast 通知动画 */
+        .toast-enter {
+            transform: translateY(100%);
+            opacity: 0;
+        }
+        .toast-enter-active {
+            transform: translateY(0);
+            opacity: 1;
+            transition: all 0.3s ease-out;
+        }
+        .toast-exit {
+            transform: translateY(100%);
+            opacity: 0;
+            transition: all 0.3s ease-in;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-800">
+
+    <!-- 顶部导航栏 -->
+    <header class="bg-blue-600 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <h1 class="text-xl font-bold">
+                ASI 关键词智能优化工具
+            </h1>
+            <div class="text-xs font-mono text-blue-100 tracking-wide bg-blue-700/50 px-3 py-1 rounded-full border border-blue-500/50 select-none flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                v1.1.0 · Updated: 2026-02-22
+            </div>
+        </div>
+    </header>
+
+    <!-- 主体内容区 -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-6 h-[calc(100vh-100px)]">
+        
+        <!-- 左侧：输入控制区 -->
+        <section class="w-full lg:w-1/2 flex flex-col gap-4 h-full">
+            
+            <!-- 亚马逊关键词输入 -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col flex-1 min-h-[150px]" style="flex: 2;">
+                <div class="flex justify-between items-center mb-2">
+                    <label class="font-semibold text-slate-700 flex items-center gap-2">
+                        <span>1. 原始关键词输入</span>
+                        <span class="text-xs font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded hidden sm:inline-block">支持换行或逗号分隔</span>
+                    </label>
+                    <div class="flex items-center gap-3">
+                        <button onclick="clearInput('amazonInput')" class="text-sm text-slate-500 hover:text-red-500 transition">清空</button>
+                        <button onclick="processKeywords()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium py-1.5 px-4 rounded-lg shadow-sm transition">
+                            生成
+                        </button>
+                    </div>
+                </div>
+                <textarea id="amazonInput" class="w-full flex-1 border border-slate-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none" placeholder="在此处粘贴您在亚马逊反查并按搜索量排序的关键词列表...&#10;例如：&#10;cheap stainless steel water bottles&#10;best insulated flask&#10;apple airpods case..."></textarea>
+            </div>
+
+            <!-- 底部并排容器：中性词 & 违禁词 (带颜色视觉区分) -->
+            <div class="flex flex-row gap-4 flex-1 min-h-[240px]">
+                
+                <!-- 中性词补充 (蓝紫色调) -->
+                <div class="bg-indigo-50/60 rounded-xl shadow-sm border border-indigo-100 p-3 lg:p-4 flex flex-col w-1/2 transition-colors hover:border-indigo-300">
+                    <div class="flex justify-between items-center mb-3">
+                        <label class="font-semibold text-indigo-500 flex items-center gap-1.5 text-sm lg:text-base">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+                            <span class="whitespace-nowrap tracking-wide">填充用中性词</span>
+                        </label>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <button onclick="saveNeutralWords()" class="text-xs text-indigo-600 bg-indigo-100 hover:bg-indigo-200 px-2.5 py-1 rounded-md transition font-medium shadow-sm">保存</button>
+                            <button onclick="resetNeutralWords()" class="text-xs text-indigo-400 hover:text-indigo-600 font-medium transition">重置</button>
+                        </div>
+                    </div>
+                    <textarea id="neutralInput" class="w-full flex-1 border border-indigo-200 bg-white/80 rounded-lg p-3 text-sm focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 outline-none resize-none leading-relaxed text-indigo-900 font-mono placeholder-indigo-300 shadow-inner" placeholder="在此输入中性词...&#10;例如：gadget, tool, item..."></textarea>
+                </div>
+
+                <!-- 违禁词库管理 (红粉色调) -->
+                <div class="bg-rose-50/60 rounded-xl shadow-sm border border-rose-100 p-3 lg:p-4 flex flex-col w-1/2 transition-colors hover:border-rose-300">
+                    <div class="flex justify-between items-center mb-3">
+                        <label class="font-semibold text-rose-500 flex items-center gap-1.5 text-sm lg:text-base">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="18" x2="18" y2="6"/></svg>
+                            <span class="whitespace-nowrap tracking-wide">屏蔽词库</span>
+                        </label>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <button onclick="saveForbiddenWords()" class="text-xs text-rose-600 bg-rose-100 hover:bg-rose-200 px-2.5 py-1 rounded-md transition font-medium shadow-sm">保存</button>
+                            <button onclick="resetForbiddenWords()" class="text-xs text-rose-400 hover:text-rose-600 font-medium transition">重置</button>
+                        </div>
+                    </div>
+                    <textarea id="forbiddenInput" class="w-full flex-1 border border-rose-200 bg-white/80 rounded-lg p-3 text-sm focus:ring-2 focus:ring-rose-400 focus:border-rose-400 outline-none resize-none leading-relaxed text-rose-900 font-mono placeholder-rose-300 shadow-inner whitespace-pre"></textarea>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 右侧：输出结果区 -->
+        <section class="w-full lg:w-1/2 flex flex-col h-full">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col h-full">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-100 pb-3">
+                    <h2 class="font-semibold text-slate-700 text-lg">优化结果 (ASI 格式)</h2>
+                    <div class="flex items-center gap-4">
+                        <span id="resultCount" class="text-sm font-medium bg-blue-50 text-blue-700 px-3 py-1 rounded-full">0 / 30 组</span>
+                        <button onclick="copyResults()" class="bg-slate-800 hover:bg-slate-700 text-white text-sm px-4 py-2 rounded-lg transition flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                            一键复制
+                        </button>
+                    </div>
+                </div>
+                
+                <textarea id="resultOutput" readonly class="w-full flex-1 bg-slate-50 border border-slate-200 rounded-lg p-4 text-slate-700 text-base focus:outline-none resize-none font-medium leading-loose" placeholder="点击左侧“执行 ASI 规则优化”生成结果..."></textarea>
+                
+                <div class="mt-4 text-xs text-slate-500 bg-slate-100 p-3 rounded-lg border border-slate-200">
+                    <strong>规则检查清单：</strong>
+                    <ul class="list-disc pl-5 mt-1 space-y-1 grid grid-cols-2">
+                        <li>已过滤违禁词、品牌及竞品词</li>
+                        <li>已过滤主观修饰词 (Style, Best...)</li>
+                        <li><span class="text-blue-600 font-semibold">已过滤无意义的介词、代词</span></li>
+                        <li>已自动转换为单数形式</li>
+                        <li>自动堆砌，结合中性词填满30组</li>
+                        <li>每组控制在最多3个单词</li>
+                        <li>每组长度限制最大30字符</li>
+                        <li>总数量严格控制在最大30组</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 复制成功的提示框 (Toast) -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-emerald-500 text-white px-6 py-3 rounded-lg shadow-xl font-medium flex items-center gap-2 toast-enter hidden z-50">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <span>已成功复制到剪贴板！</span>
+    </div>
+
+    <script>
+        // 核心违禁词库 (用户提供的清单)
+        const defaultForbiddenList = [
+            "Apple Products", "Apple look- alikes", "AirPod", "AirPods", "Air Pods", "AirTag", "AirTags",
+            "Band-Aid", "Bandoggies", "Bankers", "Barefoot", "Big Thunder", "Little Thunder", "Black Ice",
+            "Blender Ball", "Blender Bottle", "Boeing", "Bogg Bag", "Bontsu", "Buff", "CamelBak",
+            "Car Safety Hammer", "Chameleon", "Cheesehead", "Cheese Head", "Circular Drawstring Bags",
+            "Clik Clak", "Clubmaster", "CoolFiber", "Crazy Aaron", "Crazy Aaron's", "Crocs", "Croakies",
+            "Cuffins", "DigiClean", "Disney", "Walt Disney", "Disrupt", "EarPods", "Ear Pod",
+            "EZ up", "E-Z up", "EZ Tube", "EZ Extend", "Frisbee", "Frisbees", "Gemline", "Glove Guard",
+            "Grammy", "Grammy Awards", "Greek Letters", "Halcyon", "Heineken", "Huggle", "I Love NY",
+            "I Love New York", "Ice Melts", "Whisky Rocks", "iRing", "Javalina", "Javelina", "Jenga",
+            "Koozie", "Leatherman", "Lighter Leash", "Liquid Glass", "Little Trees", "M&M's", "M&M",
+            "Magic Cube", "Magic Puzzle cube", "March Madness", "Matcha Matcha Man", "Mighty Mug",
+            "Moleskine", "MopTopper", "MopToppers", "Mug with Spoon", "Nuckees", "Oakley",
+            "Olympic", "Olympics", "Olympiad", "Olympiads", "Olympian", "Onesie", "ONE-WRAP",
+            "Ono Roller", "Ono-Roller", "Uno Roller", "Uno-Roller", "Opper Fiber", "Oscar",
+            "Paper webkey products", "PhoneSoap", "Pilot", "Pine Tree Shape Air Freshener", "Pizza Pack",
+            "Pocket Sprayer", "POG", "Polyweave", "Pooki's Mahi", "POP", "Pop Puck", "PopPuck",
+            "Pop Socket", "PopSockets", "PopSocket", "PopWallet", "Porsche", "Post-it", "PowerHitter",
+            "Power Hitter", "The PowerHitter Co.", "Puttyworld", "Quality Logo Products", "Quality Logo Product",
+            "Rambler", "Rattin' Rap", "Rattlin Rap", "Rattling Rap", "Rattlin' Rap Rapala", "Rattling Rap Rapala",
+            "Rattlin Wild", "Ray-Ban", "REI", "Remove Before Flight", "RBF", "ResQme", "resqme", "Rolodex",
+            "Rubik's", "Rubiks", "Rubik", "Rubix", "Samsonite", "Silverstep", "Slinky", "Smart Wallet",
+            "Smart Money Clip", "Smart Pocket", "Smashlight", "Smooth SphereTM", "Smooth Sphere", "Snuggie",
+            "Soft Touch", "Sportmixer", "Sprout", "Squishmallow", "Stickit", "Swiggies", "Swiggie", "Subaru",
+            "Super Bowl", "Superbowl", "Tervis", "Tank Style", "Tank", "Tabasco", "Thinking Putty", "Tile",
+            "Trash Stash", "Trash-Stash", "Tumbling Tower", "Tumbling Towers", "Twist It Up",
+            "US Green Building Council", "V-Rod", "Vapur", "VELCRO", "VELSTRAP", "Vinrella", "Wayfarer",
+            "Wayfair", "Whisky Stones", "Whiskey Stones", "Woodees", "Yeti", "Yeti Rambler", "KOOZIE",
+            "TRUMP", "Mission", "Carhartt", "Bluetooth", "on-the-go", "Nano", "3M", "Non-Slip Paper",
+            "Steel-Ice Cubes", "Chapstick", "Bam Bam", "Pom Pom", "smart phone", "superhero", "U.S.A.", "USA"
+        ];
+
+        // 替换规则映射 (按照用户要求)
+        const replacementMap = {
+            "frisbee": "flying disc",
+            "velcro": "hook and loop",
+            "chapstick": "lipstick",
+            "bam bam": "bam",
+            "pom pom": "pom"
+        };
+
+        // 主观修饰词/促销词库 (必须过滤)
+        const subjectiveWords = [
+            "style", "stylish", "classic", "fashion", "branding", "quality", 
+            "professional", "perfect", "trendy", "best", "cool", "cheap",
+            "new", "hot", "sale", "premium", "luxury", "custom", "promotional", "gift"
+        ];
+
+        // 默认中性词库
+        const defaultNeutralWords = "Sample, Business Use, Bulk Pack, Imprinted, Embroidery Ready, Commercial Grade, Eco Friendly, Recycled Material, Employee Appreciation, Client Retention, Trade Show, Conference Event, Daily Standard Size, Solid Build, Lightweight Design";
+
+        // 扩充的停用词库：彻底封杀所有无意义的介词、代词、冠词、连词等
+        const stopWords = [
+            // 介词与连词
+            "a", "an", "the", "and", "but", "or", "for", "nor", "so", "yet", "with",
+            "in", "on", "at", "to", "from", "by", "about", "into", "through", "during", "before", "after", "above", "below", "up", "down", "out", "off", "over", "under", "again", "further", "then", "once", "of", "as", "without", "within", "along", "across", "behind", "beyond", "near", "upon",
+            // 代词 (全面封杀)
+            "i", "me", "my", "mine", "myself", "we", "us", "our", "ours", "ourselves",
+            "you", "your", "yours", "yourself", "yourselves", "he", "him", "his", "himself",
+            "she", "her", "hers", "herself", "it", "its", "itself", "they", "them", "their", "theirs", "themselves",
+            // 系动词、助动词与情态动词
+            "is", "are", "am", "was", "were", "be", "been", "being",
+            "have", "has", "had", "having", "do", "does", "did", "doing",
+            "can", "will", "just", "should", "would", "could", "may", "might", "must", "shall",
+            // 指代词、疑问词与其他虚词
+            "this", "that", "these", "those", "which", "who", "whom", "whose", "why", "how", "what", "where", "when", 
+            "all", "any", "both", "each", "few", "more", "most", "other", "some", "such", "no", "not", "only", "own", "same", "than", "too", "very"
+        ];
+
+        // 全局单数还原词库 (不规则复数)
+        const irregularPlurals = {
+            "men": "man",
+            "women": "woman",
+            "children": "child",
+            "teeth": "tooth",
+            "feet": "foot",
+            "mice": "mouse",
+            "leaves": "leaf",
+            "halves": "half",
+            "knives": "knife",
+            "lives": "life",
+            "wolves": "wolf",
+            "potatoes": "potato",
+            "tomatoes": "tomato",
+            "heroes": "hero",
+            "scarves": "scarf"
+        };
+
+        // 页面加载初始化
+        document.addEventListener("DOMContentLoaded", () => {
+            initStorage();
+        });
+
+        // 初始化本地存储和自动保存监听
+        function initStorage() {
+            // 1. 读取中性词
+            const savedNeutral = localStorage.getItem('asi_neutral_words');
+            document.getElementById("neutralInput").value = savedNeutral !== null ? savedNeutral : defaultNeutralWords;
+
+            // 2. 读取违禁词
+            const savedForbidden = localStorage.getItem('asi_forbidden_words');
+            document.getElementById("forbiddenInput").value = savedForbidden !== null ? savedForbidden : defaultForbiddenList.join("\n");
+
+            // 3. 监听输入，实时保存到浏览器本地缓存
+            document.getElementById("neutralInput").addEventListener('input', (e) => {
+                localStorage.setItem('asi_neutral_words', e.target.value);
+            });
+            document.getElementById("forbiddenInput").addEventListener('input', (e) => {
+                localStorage.setItem('asi_forbidden_words', e.target.value);
+            });
+        }
+
+        // 手动保存中性词
+        function saveNeutralWords() {
+            const val = document.getElementById("neutralInput").value;
+            localStorage.setItem('asi_neutral_words', val);
+            showToast("中性词库已成功保存！");
+        }
+
+        // 手动保存违禁词
+        function saveForbiddenWords() {
+            const val = document.getElementById("forbiddenInput").value;
+            localStorage.setItem('asi_forbidden_words', val);
+            showToast("屏蔽词库已成功保存！");
+        }
+
+        // 重置违禁词到输入框
+        function resetForbiddenWords() {
+            const defaultText = defaultForbiddenList.join("\n");
+            document.getElementById("forbiddenInput").value = defaultText;
+            localStorage.setItem('asi_forbidden_words', defaultText);
+            showToast("已恢复默认屏蔽词库！");
+        }
+
+        // 重置中性词到输入框
+        function resetNeutralWords() {
+            document.getElementById("neutralInput").value = defaultNeutralWords;
+            localStorage.setItem('asi_neutral_words', defaultNeutralWords);
+            showToast("已恢复默认中性词！");
+        }
+
+        // 清空输入框
+        function clearInput(id) {
+            document.getElementById(id).value = '';
+            if(id === 'amazonInput') {
+                document.getElementById('resultOutput').value = '';
+                document.getElementById('resultCount').textContent = '0 / 30 组';
+            }
+        }
+
+        // 强化的去复数化函数 (含二次穿透与特殊词汇保护)
+        function depluralize(word) {
+            let w = word.toLowerCase();
+
+            // 1. 优先校验一次不规则词库 (例如输入 "men" 直接变 "man")
+            if (irregularPlurals[w]) return irregularPlurals[w];
+
+            // 2. 保护特殊词汇与词根，防止被误伤 (例如 yes, less, ness, class, series)
+            const protectedWords = ['yes', 'always', 'lens', 'news', 'means', 'series', 'species', 'canvas', 'gas', 'bias'];
+            if (protectedWords.includes(w)) return w;
+            if (w.endsWith('ness') || w.endsWith('less') || w.endsWith('class') || w.endsWith('glass') || w.endsWith('pass') || w.endsWith('boss')) {
+                return w;
+            }
+            if (w.length <= 3) return w; // 保护超短词
+
+            // 3. 常规词缀剥离
+            let temp = w;
+            if (temp.endsWith('ies') && temp.length > 4) {
+                temp = temp.slice(0, -3) + 'y'; // categories -> category
+            } else if (temp.endsWith('es')) {
+                if (/(s|x|z|ch|sh)es$/i.test(temp)) temp = temp.slice(0, -2); // boxes -> box
+                else if (temp.endsWith('ves')) temp = temp.slice(0, -3) + 'f'; // elves -> elf
+                else temp = temp.slice(0, -1); // shoes -> shoe, yeses -> yese (由上方保护机制兜底)
+            } else if (temp.endsWith('s') && !temp.endsWith('ss') && !temp.endsWith('is') && !temp.endsWith('us') && !temp.endsWith('as') && !temp.endsWith('os') && !temp.endsWith('ess')) {
+                temp = temp.slice(0, -1); // bags -> bag
+            }
+            w = temp;
+
+            // 4. 二次穿透校验不规则词库 (应对 "mens" -> 剥离s变成 "men" -> 再穿透变成 "man")
+            if (irregularPlurals[w]) {
+                w = irregularPlurals[w];
+            }
+
+            return w;
+        }
+
+        // 首字母大写
+        function toTitleCase(word) {
+            if (!word) return "";
+            return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+        }
+
+        // 提取并清洗单词的辅助函数
+        function extractCleanWords(rawText, forbiddenArray) {
+            let uniqueWords = new Set();
+            if (!rawText) return [];
+            const phrases = rawText.split(/[\n,]/).map(p => p.trim()).filter(p => p.length > 0);
+            for (let phrase of phrases) {
+                let processedPhrase = phrase.toLowerCase();
+
+                // 1. 应用显式替换规则
+                for (const [key, val] of Object.entries(replacementMap)) {
+                    const regex = new RegExp(`\\b${key}\\b`, 'g');
+                    processedPhrase = processedPhrase.replace(regex, val);
+                }
+
+                // 2. 移除违禁词
+                for (const fbWord of forbiddenArray) {
+                    const escapeRegExp = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const regex = new RegExp(`\\b${escapeRegExp(fbWord)}\\b`, 'g');
+                    processedPhrase = processedPhrase.replace(regex, ' ');
+                }
+
+                // 3. 移除特殊符号
+                processedPhrase = processedPhrase.replace(/[^a-z0-9\s]/g, ' ');
+
+                // 4. 切分为单词级别
+                let words = processedPhrase.split(/\s+/).filter(w => w.length > 1);
+
+                for (let w of words) {
+                    // 过滤主观词
+                    if (subjectiveWords.includes(w)) continue;
+                    // 过滤无意义的介词/代词/连词
+                    if (stopWords.includes(w)) continue;
+                    
+                    let singular = depluralize(w);
+                    let titleCaseWord = toTitleCase(singular);
+                    if (titleCaseWord) {
+                        uniqueWords.add(titleCaseWord);
+                    }
+                }
+            }
+            return Array.from(uniqueWords);
+        }
+
+        // 核心处理函数
+        function processKeywords() {
+            const rawInput = document.getElementById('amazonInput').value;
+            const neutralInput = document.getElementById('neutralInput').value;
+            
+            if (!rawInput.trim() && !neutralInput.trim()) {
+                showToast("请输入亚马逊原始关键词或中性词！", true);
+                return;
+            }
+
+            // 获取当前文本框中的违禁词，转化为小写以便比对
+            const forbiddenText = document.getElementById('forbiddenInput').value;
+            const forbiddenArray = forbiddenText.split('\n')
+                .map(w => w.trim().toLowerCase())
+                .filter(w => w.length > 0)
+                // 按长度降序排列，确保先替换长短语
+                .sort((a, b) => b.length - a.length);
+
+            // 分别提取并清洗亚马逊词和中性词
+            let amazonWords = extractCleanWords(rawInput, forbiddenArray);
+            let neutralWords = extractCleanWords(neutralInput, forbiddenArray);
+
+            // 合并去重：优先使用亚马逊词，中性词仅作为后备补充
+            let allUniqueWords = new Set(amazonWords);
+            let wordsArray = [...amazonWords];
+            
+            for (let nw of neutralWords) {
+                if (!allUniqueWords.has(nw)) {
+                    allUniqueWords.add(nw);
+                    wordsArray.push(nw);
+                }
+            }
+
+            // 8. 堆砌算法：最大限度塞满30字符，且每组最多3个单词
+            let finalResults = [];
+            let currentGroup = []; // 使用数组来跟踪当前组的单词数量
+
+            for (let i = 0; i < wordsArray.length; i++) {
+                let word = wordsArray[i];
+                
+                // 模拟加入下一个词后的结果
+                let testGroupArray = [...currentGroup, word];
+                let testGroupString = testGroupArray.join(' ');
+                
+                // 检查条件：加入后不超过30字符，且总单词数不超过3个
+                if (testGroupString.length <= 30 && testGroupArray.length <= 3) {
+                    currentGroup.push(word);
+                } else {
+                    // 超过限制了（不管是长度超了还是数量超了），把当前组推入结果，并开启新的一组
+                    if (currentGroup.length > 0) {
+                        finalResults.push(currentGroup.join(' '));
+                        if (finalResults.length >= 30) break; // 达到30组上限，停止
+                    }
+                    
+                    // 处理新组的第一个词 (还要检查自身是否超长)
+                    if (word.length <= 30) {
+                        currentGroup = [word];
+                    } else {
+                        currentGroup = []; // 直接抛弃自身就超过30字符的超长词汇
+                    }
+                }
+            }
+            
+            // 把最后一组（如果还有剩余）也加进去
+            if (currentGroup.length > 0 && finalResults.length < 30) {
+                finalResults.push(currentGroup.join(' '));
+            }
+
+            // 9. 格式化输出
+            const outputString = finalResults.join(', ');
+            document.getElementById('resultOutput').value = outputString;
+            
+            // 更新统计
+            const countDisplay = document.getElementById('resultCount');
+            countDisplay.textContent = `${finalResults.length} / 30 组`;
+            if (finalResults.length === 30) {
+                countDisplay.classList.replace('text-blue-700', 'text-emerald-700');
+                countDisplay.classList.replace('bg-blue-50', 'bg-emerald-50');
+            } else {
+                countDisplay.classList.replace('text-emerald-700', 'text-blue-700');
+                countDisplay.classList.replace('bg-emerald-50', 'bg-blue-50');
+            }
+        }
+
+        // 复制到剪贴板功能
+        function copyResults() {
+            const outputArea = document.getElementById('resultOutput');
+            if (!outputArea.value.trim()) {
+                showToast("没有内容可复制！请先生成关键词。", true);
+                return;
+            }
+
+            outputArea.select();
+            outputArea.setSelectionRange(0, 99999); // 兼容移动端
+
+            try {
+                // 现代浏览器 API 或 降级方案
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(outputArea.value).then(() => {
+                        showToast("已成功复制到剪贴板！");
+                    });
+                } else {
+                    document.execCommand('copy');
+                    showToast("已成功复制到剪贴板！");
+                }
+                
+                // 取消选中状态
+                window.getSelection().removeAllRanges();
+            } catch (err) {
+                showToast("复制失败，请手动复制。", true);
+            }
+        }
+
+        // 显示 Toast 提示
+        let toastTimeout;
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const span = toast.querySelector('span');
+            span.textContent = message;
+            
+            if (isError) {
+                toast.classList.replace('bg-emerald-500', 'bg-red-500');
+            } else {
+                toast.classList.replace('bg-red-500', 'bg-emerald-500');
+            }
+
+            toast.classList.remove('hidden', 'toast-exit');
+            toast.classList.add('toast-enter-active');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('toast-enter-active');
+                toast.classList.add('toast-exit');
+                setTimeout(() => {
+                    toast.classList.add('hidden');
+                    toast.classList.remove('toast-exit');
+                }, 300);
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
